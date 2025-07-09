@@ -5,7 +5,9 @@ module Api
 
       # GET /api/v1/users
       def index
-        @users = User.all
+        @users = Rails.cache.fetch('users_index_v1', expires_in: 5.minutes) do
+          User.all.to_a
+        end
         render json: @users
       end
 
@@ -19,6 +21,7 @@ module Api
         @user = User.new(user_params)
 
         if @user.save
+          Rails.cache.delete('users_index_v1')
           render json: @user, status: :created
         else
           render json: { errors: @user.errors.full_messages }, status: :unprocessable_entity
@@ -28,6 +31,7 @@ module Api
       # PATCH/PUT /api/v1/users/1
       def update
         if @user.update(user_params)
+          Rails.cache.delete('users_index_v1')
           render json: @user
         else
           render json: { errors: @user.errors.full_messages }, status: :unprocessable_entity
@@ -37,6 +41,7 @@ module Api
       # DELETE /api/v1/users/1
       def destroy
         @user.destroy
+        Rails.cache.delete('users_index_v1')
         head :no_content
       end
 

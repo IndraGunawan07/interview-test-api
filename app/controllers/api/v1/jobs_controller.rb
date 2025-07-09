@@ -6,9 +6,11 @@ module Api
       # GET /api/v1/jobs
       def index
         if params[:user_id]
-          @jobs = Job.where(user_id: params[:user_idd])
+          @jobs = Job.where(user_id: params[:user_id])
         else
-          @jobs = Job.all
+          @jobs = Rails.cache.fetch('jobs_index_v1', expires_in: 5.minutes) do
+            Job.all.to_a
+          end
         end
         render json: @jobs
       end
@@ -23,6 +25,7 @@ module Api
         @job = Job.new(job_params)
 
         if @job.save
+          Rails.cache.delete('jobs_index_v1')
           render json: @job, status: :created
         else
           render json: { errors: @job.errors.full_messages }, status: :unprocessable_entity
@@ -32,6 +35,7 @@ module Api
       # PATCH/PUT /api/v1/jobs/1
       def update
         if @job.update(job_params)
+          Rails.cache.delete('jobs_index_v1')
           render json: @job
         else
           render json: { errors: @job.errors.full_messages }, status: :unprocessable_entity
@@ -41,6 +45,7 @@ module Api
       # DELETE /api/v1/jobs/1
       def destroy
         @job.destroy
+        Rails.cache.delete('jobs_index_v1')
         head :no_content
       end
 
